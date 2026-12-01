@@ -7,9 +7,27 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.2] - 2026-12-01
+
+### Added
+
+- Claude Code harness to resolve GitHub issues as stories (parent issues) and tasks (sub-issues):
+  - `CLAUDE.md` with the permanent rules;
+  - the `/plan`, `/build`, `/audit` and `/ship` skills, with templates for the plan, the build evidence and the audit report;
+  - hooks: a guard that blocks destructive or out-of-process actions, an audit guard that lets `/audit` write only its report, and a stop hook that formats and tests the components a branch touched.
+- `specs/system-spec.md` as the living specification. `docs/development/` keeps the frozen original.
+- Makefile targets `fmt`, `components` and `harness-test`, and a `COMPONENTS` variable for `fmt`, `test` and `lint`.
+
 ### Changed
 
-- Build-phase artifacts (specs, build runner, build-phase CLAUDE.md) moved to development/
+- `e2e.yml` no longer runs for pushes that only touch documentation, specs or the harness.
+
+## [0.1.1] - 2026-11-26
+
+### Changed
+
+- Build-phase artifacts (specification, sprints plan, decision log, verification report, build runner and build-phase `CLAUDE.md`) moved to `docs/development/`.
+- Landing page published on GitHub Pages from `docs/`.
 
 ### Fixed
 
@@ -19,6 +37,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - it retries a rejected savepoint within its timeout while the same job is still active.
 
   Before, a stop triggered while tasks were still starting was rejected ("Not all required tasks are currently running"), and the next `make up` restored from an older checkpoint. This failed E04 on the GitHub runner.
+- Both CI workflows pass on GitHub (Q-003).
 
 ## [0.1.0] - 2026-11-26
 
@@ -126,5 +145,7 @@ The base of the lab. An AI agent built it unattended from the system specificati
 - `github.com/twmb/franz-go/pkg/kadm` is pinned at v1.20.0. It is a separate module, and the v1.22.3 that the specification lists next to franz-go does not exist for it (Q-002).
 - Neither CI workflow had run on GitHub when 0.1.0 was tagged. `e2e.yml` needs a runner with at least 16 GB of RAM (Q-003).
 
-[Unreleased]: https://github.com/cristianrisueo/asset-discovery-lab/compare/v0.1.0...HEAD
+[Unreleased]: https://github.com/cristianrisueo/asset-discovery-lab/compare/v0.1.2...HEAD
+[0.1.2]: https://github.com/cristianrisueo/asset-discovery-lab/compare/v0.1.1...v0.1.2
+[0.1.1]: https://github.com/cristianrisueo/asset-discovery-lab/compare/v0.1.0...v0.1.1
 [0.1.0]: https://github.com/cristianrisueo/asset-discovery-lab/compare/plan-v1...v0.1.0

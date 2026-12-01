@@ -65,9 +65,9 @@ Only three things block. Each blocking finding names what fails, its evidence an
 
 1. A criterion of the task that is not met or not **Proven**.
 2. A red gate.
-3. A broken harness rule: a change outside the task's scope; an acceptance test on `main` weakened, skipped or deleted; generated code edited by hand (`gen/go/`, `processor/src/generated/` changed without the matching `proto/` change); `docs/development/` touched; a forbidden commit or push.
+3. A broken harness rule: a change outside the task's scope; an acceptance test on `main` weakened, skipped or deleted; generated code edited by hand (`gen/go/`, `processor/src/generated/` changed without the matching `proto/` change); `docs/development/` touched; a forbidden commit or push; no entry under `## [Unreleased]` in `CHANGELOG.md` that describes the change, and no reason for its absence in `build.md`.
 
-Everything else (improvements, debt, style) is an observation: list it. It never blocks, and you open no issues.
+Everything else (improvements, debt, style, the wording of the changelog entry) is an observation: list it. It never blocks, and you open no issues.
 
 From round 2 on, only check that every previous blocking finding is fixed (with its red and green in the `## Fix round` of `build.md`), that the gates are still green, and that the fix broke nothing. A new finding blocks only if the fix caused it.
 

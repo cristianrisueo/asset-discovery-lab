@@ -48,6 +48,7 @@ If the code and the spec disagree, stop and say so. Never pick one silently.
 - One short branch per task, from `main`: `feat/<story>-<task>-<slug>`.
 - Conventional Commits (`feat:`, `fix:`, `test:`, `docs:`, `chore:`).
 - Merge only by squash, through `/ship`.
+- Each task updates `CHANGELOG.md` (under `## [Unreleased]`) in its own PR. When a tag is created, Cristian turns Unreleased into the version.
 - Never commit or push to `main`; never force push.
 
 ## Testing
