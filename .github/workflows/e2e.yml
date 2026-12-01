@@ -7,6 +7,12 @@
 #
 # Changes that only touch documentation, specs or the Claude Code harness do not
 # trigger a run; they cannot change the behaviour of the stack.
+#
+# The processor's Maven repository (the BuildKit cache mount /root/.m2) is kept
+# between runs: actions/cache restores it, keyed on processor/pom.xml and .mvn,
+# and buildkit-cache-dance injects it into the builder before `make build`. Its
+# post step extracts the mount again, so actions/cache can save it. A run whose
+# pom.xml has not changed downloads nothing from Maven Central.
 name: e2e
 
 on:
@@ -52,6 +58,22 @@ jobs:
         with:
           go-version: ${{ env.GO_VERSION }}
           cache: true
+      - name: Restore the Maven repository
+        id: maven-cache
+        uses: actions/cache@v6.1.0
+        with:
+          path: maven-cache
+          key: maven-${{ runner.os }}-${{ hashFiles('processor/pom.xml', 'processor/.mvn/**') }}
+          restore-keys: |
+            maven-${{ runner.os }}-
+      - name: Inject the Maven repository into the BuildKit cache mount
+        uses: reproducible-containers/buildkit-cache-dance@v3.4.0
+        with:
+          cache-map: |
+            {
+              "maven-cache": "/root/.m2"
+            }
+          skip-extraction: ${{ steps.maven-cache.outputs.cache-hit }}
       - name: make env
         run: make env
       - name: make build

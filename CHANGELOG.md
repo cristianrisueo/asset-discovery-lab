@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- `e2e.yml` keeps the processor's Maven repository between runs, so a run whose `processor/pom.xml` has not changed downloads nothing from Maven Central.
+- The processor image resolves its Maven dependencies in a separate step, before copying the sources, and retries it with exponential backoff (`processor/mvn-retry.sh`) on timeouts and lasting rate limits. Maven itself now also backs off on HTTP 500, 502 and 504, besides 429 and 503.
+
 ## [0.1.2] - 2026-12-01
 
 ### Added

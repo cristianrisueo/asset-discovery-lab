@@ -43,7 +43,7 @@ ifneq ($(UNKNOWN_COMPONENTS),)
 $(error unknown component(s): $(UNKNOWN_COMPONENTS); known: $(ALL_COMPONENTS))
 endif
 SELECTED      := $(or $(strip $(COMPONENTS)),$(ALL_COMPONENTS))
-GO_UNIT       := datacore adapter adlctl labkit
+GO_UNIT       := datacore adapter adlctl labkit infra
 GO_FMT_DIRS   := $(filter $(GO_UNIT) acceptance,$(SELECTED))
 ifeq ($(strip $(COMPONENTS)),)
 GO_TEST_PKGS  := ./...
