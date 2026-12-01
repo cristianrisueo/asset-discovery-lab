@@ -355,7 +355,28 @@ In the branch's src-only build the resolve step is `#35 CACHED` and the log has 
 
 ### e2e dispatch runs on the task branch (C1, C4)
 
-Pending: they can only run once the branch is pushed. Run ids, conclusions and the grep result are added in a follow-up commit on this branch.
+Dispatched with `gh workflow run e2e.yml --ref feat/3-4-maven-cache` after the push of `4d332b6`; added in a follow-up commit, since they can only run once the branch is pushed. Logs fetched with `gh run view <id> --log`.
+
+| Run | Id | Conclusion | Maven cache | `grep -c 'Downloading from central'` (whole run log) |
+|---|---|---|---|---|
+| 1 | [46731679239](https://github.com/cristianrisueo/asset-discovery-lab/actions/runs/46731679239) | success (`make build`, `make up`, `make acceptance` green) | `Cache not found for input keys: maven-Linux-eb70ebdf…`; post step saved `maven-Linux-eb70ebdf3a2863385f4d70940be7815add53d214b16980df75da555377410a21` (458,002,270 bytes) | 1254 |
+| 2 | [46737306638](https://github.com/cristianrisueo/asset-discovery-lab/actions/runs/46737306638) | success (`make build`, `make up`, `make acceptance` green) | `Cache restored from key: maven-Linux-eb70ebdf3a2863385f4d70940be7815add53d214b16980df75da555377410a21` | **0** (`Downloaded from`: 0) |
+
+Run 2's log does hold the processor build output, so the zero is not an empty log: both Maven steps ran (neither is `CACHED`) and printed in full, with no clipped-log notice:
+
+```text
+#92 [flink-job build 6/8] RUN --mount=type=cache,target=/root/.m2     mvn-retry.sh mvn -B       org.apache.maven.plugins:maven-dependency-plugin:3.11
+#92 2.825 [INFO] Building adl-processor 0.1.0
+#92 9.823 [INFO] BUILD SUCCESS
+#94 [flink-job build 8/8] RUN --mount=type=cache,target=/root/.m2 mvn -B -DskipTests package
+#94 3.503 [INFO] Building adl-processor 0.1.0
+#94 50.18 [INFO] Replacing original artifact with shaded artifact.
+#94 50.19 [INFO] BUILD SUCCESS
+```
+
+buildkit-cache-dance worked with the default `docker` driver, without the `builder` input (plan Risks).
+
+ci.yml on the PR: every job green, on the push run [46731628883](https://github.com/cristianrisueo/asset-discovery-lab/actions/runs/46731628883) and the pull_request run [46731664128](https://github.com/cristianrisueo/asset-discovery-lab/actions/runs/46731664128), `image flink-job` included.
 
 ### C5
 
