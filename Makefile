@@ -1,4 +1,5 @@
-# asset-discovery-lab — every target of spec §15.9.
+# asset-discovery-lab — every target of spec §15.9, plus the harness targets
+# (fmt, components, harness-test) that .claude/ relies on.
 # Host prerequisites are only Go, GNU make, git and Docker (spec §15.1): the
 # Go-based tools run through `go run` at pinned versions, and Java, Rust and
 # Node run in builder containers.
@@ -32,14 +33,38 @@ NPM           := docker run --rm -v "$(CURDIR)/web:/workspace" -v adl-web-node-m
 COMPOSE_ALL   := docker compose --profile core --profile lake --profile app
 COMPOSE_CORE  := docker compose --profile core
 
+# Components (spec §17.1): the top-level directories with code. COMPONENTS="…"
+# narrows fmt, test and lint to some of them; without it they cover everything,
+# exactly as before. A component with nothing to do for a target is a no-op.
+ALL_COMPONENTS := proto datacore adapter adlctl labkit acceptance processor explorer web infra
+COMPONENTS ?=
+UNKNOWN_COMPONENTS := $(filter-out $(ALL_COMPONENTS),$(COMPONENTS))
+ifneq ($(UNKNOWN_COMPONENTS),)
+$(error unknown component(s): $(UNKNOWN_COMPONENTS); known: $(ALL_COMPONENTS))
+endif
+SELECTED      := $(or $(strip $(COMPONENTS)),$(ALL_COMPONENTS))
+GO_UNIT       := datacore adapter adlctl labkit
+GO_FMT_DIRS   := $(filter $(GO_UNIT) acceptance,$(SELECTED))
+ifeq ($(strip $(COMPONENTS)),)
+GO_TEST_PKGS  := ./...
+GO_LINT_PKGS  := ./...
+ACCEPTANCE_VET :=
+else
+GO_TEST_PKGS  := $(patsubst %,./%/...,$(filter $(GO_UNIT),$(COMPONENTS)))
+GO_LINT_PKGS  := $(patsubst %,./%/...,$(filter $(GO_UNIT) acceptance,$(COMPONENTS)))
+# The acceptance suite only compiles here (go vet); it never runs from make test.
+ACCEPTANCE_VET := $(filter acceptance,$(COMPONENTS))
+endif
+
 GATE ?=
 SERVICE ?=
 N ?=
 ID ?=
 SITE ?=
 
-.PHONY: help env host-prep generate build up up-core down clean ps logs test lint \
-        acceptance acceptance-gate reconcile chaos-on chaos-off burst move rust-toolchain
+.PHONY: help env host-prep generate build up up-core down clean ps logs test lint fmt \
+        acceptance acceptance-gate reconcile chaos-on chaos-off burst move rust-toolchain \
+        components harness-test
 
 help: ## List the targets
 	@echo "asset-discovery-lab — make targets"
@@ -78,24 +103,69 @@ ps: ## Show the status of the services
 logs: ## Show logs (SERVICE=name to filter)
 	$(COMPOSE_ALL) logs --tail 200 $(SERVICE)
 
-test: ## Unit tests: Go on the host; Maven, Cargo and npm in builder containers
-	go test ./...
+test: ## Unit tests: Go on the host; Maven, Cargo and npm in builder containers (COMPONENTS=… narrows)
+ifneq ($(GO_TEST_PKGS),)
+	go test $(GO_TEST_PKGS)
+endif
+ifneq ($(ACCEPTANCE_VET),)
+	go vet -tags acceptance ./acceptance/...
+endif
+ifneq ($(filter processor,$(SELECTED)),)
 	$(MAVEN) test
+endif
+ifneq ($(filter explorer,$(SELECTED)),)
 	$(MAKE) --no-print-directory rust-toolchain
 	$(CARGO) test --locked
+endif
+ifneq ($(filter web,$(SELECTED)),)
 	$(NPM) sh -c "npm ci --no-audit --no-fund && npm test"
+endif
+	@:
 
-lint: ## Linters: buf, golangci-lint, Spotless, rustfmt and clippy, ESLint and tsc
+lint: ## Linters: buf, golangci-lint, Spotless, rustfmt and clippy, ESLint and tsc (COMPONENTS=… narrows)
+ifneq ($(filter proto,$(SELECTED)),)
 	$(BUF) lint
 	@if git rev-parse --verify -q main >/dev/null && git cat-file -e main:buf.yaml 2>/dev/null; then \
 	  echo "buf breaking --against '.git#branch=main'"; $(BUF) breaking --against '.git#branch=main'; \
 	else echo "buf breaking: skipped (no main branch with contracts yet)"; fi
-	$(GOLANGCI_LINT) run ./...
+endif
+ifneq ($(GO_LINT_PKGS),)
+	$(GOLANGCI_LINT) run $(GO_LINT_PKGS)
+endif
+ifneq ($(filter processor,$(SELECTED)),)
 	$(MAVEN) spotless:check
+endif
+ifneq ($(filter explorer,$(SELECTED)),)
 	$(MAKE) --no-print-directory rust-toolchain
 	$(CARGO) fmt --check
 	$(CARGO) clippy --all-targets --locked -- -D warnings
+endif
+ifneq ($(filter web,$(SELECTED)),)
 	$(NPM) sh -c "npm ci --no-audit --no-fund && npm run lint && npm run typecheck"
+endif
+	@:
+
+fmt: ## Format with the tools lint checks: gofmt, Spotless, rustfmt, Prettier (COMPONENTS=… narrows)
+ifneq ($(GO_FMT_DIRS),)
+	gofmt -l -w $(GO_FMT_DIRS)
+endif
+ifneq ($(filter processor,$(SELECTED)),)
+	$(MAVEN) spotless:apply
+endif
+ifneq ($(filter explorer,$(SELECTED)),)
+	$(MAKE) --no-print-directory rust-toolchain
+	$(CARGO) fmt
+endif
+ifneq ($(filter web,$(SELECTED)),)
+	$(NPM) sh -c "npm ci --no-audit --no-fund && npm run format"
+endif
+	@:
+
+components: ## List the components that COMPONENTS="…" accepts
+	@echo $(ALL_COMPONENTS)
+
+harness-test: ## Run the tests of the Claude Code hooks in .claude/hooks
+	bash .claude/hooks/guard_test.sh
 
 # Builds (or reuses from the cache) the Cargo builder image. Not a §15.9 target,
 # so it has no "##" help line.

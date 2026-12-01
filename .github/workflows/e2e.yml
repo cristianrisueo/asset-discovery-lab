@@ -4,16 +4,29 @@
 #
 # The full stack needs about 12 GB of RAM, so the runner must have at least
 # 16 GB. On a smaller runner, use `make up-core` and gates A and B only.
+#
+# Changes that only touch documentation, specs or the Claude Code harness do not
+# trigger a run; they cannot change the behaviour of the stack.
 name: e2e
 
 on:
   push:
     branches: [main]
+    paths-ignore:
+      - "docs/**"
+      - "specs/**"
+      - ".claude/**"
+      - "CLAUDE.md"
+      - "README.md"
+      - "CHANGELOG.md"
+      - "LICENSE"
   workflow_dispatch:
 
 permissions:
   contents: read
 
+# At most one run in progress and one pending per ref: consecutive merges to
+# main do not queue up, and a run in progress is never cancelled.
 concurrency:
   group: e2e-${{ github.ref }}
   cancel-in-progress: false
