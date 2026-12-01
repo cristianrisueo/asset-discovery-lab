@@ -58,7 +58,7 @@ Each acceptance criterion of the story belongs to exactly one task.
 
 ## Checklist
 
-- [ ] T1 #4 Persist and retry the processor's Maven dependencies in e2e
+- [x] T1 #4 Persist and retry the processor's Maven dependencies in e2e
 
 ## Risks
 
