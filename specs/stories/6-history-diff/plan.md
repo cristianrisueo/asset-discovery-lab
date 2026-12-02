@@ -48,7 +48,7 @@ Two or three criteria on the observable result, each in exactly one task. Never 
 
 ## Checklist
 
-- [ ] T1 #7 Highlight changed fields in the history table
+- [x] T1 #7 Highlight changed fields in the history table
 
 ## Risks
 
