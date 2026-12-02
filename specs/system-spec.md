@@ -1492,7 +1492,7 @@ Error:
 
 - **Asset** (default view):
   - a search box prefilled with LT-0042, and the asset card (hostname, kind, OS, site, owner, group, version and `changed_at`);
-  - a "History" button that shows the version table;
+  - a "History" button that shows the version table; in each version the data fields (site, OS, owner, hostname, kind) that differ from the previous version are highlighted, and the oldest version has none;
   - the card refreshes every 5 s and shows when it last updated, so a change is visible live.
 - **Stats:** an OS × site table from the MV, and the changes of the last 60 minutes, with simple CSS bars.
 
@@ -1508,7 +1508,7 @@ Error:
 
 ### 14.4 Tests
 
-Type-check, lint, and Vitest tests that render the asset card from a fixture and show the error state.
+Type-check, lint, and Vitest tests that render the asset card from a fixture and show the error state, and that render the history table from a fixture and check which cells get the `changed` highlight.
 
 ---
 
