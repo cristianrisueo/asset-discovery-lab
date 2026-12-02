@@ -1,5 +1,5 @@
 ---
-name: plan
+name: plan-story
 description: Plan a GitHub story end to end - interview Cristian, set 2 or 3 observable acceptance criteria, split it into the fewest tasks, write specs/stories/<story>-<slug>/plan.md and create one native sub-issue per task. No branch, no commit.
 argument-hint: <story-issue-number>
 model: opus
@@ -7,7 +7,7 @@ effort: high
 disable-model-invocation: true
 ---
 
-# /plan $0
+# /plan-story $0
 
 Story `#$0`. `CLAUDE.md` applies and is not repeated here. This skill writes `specs/stories/$0-<slug>/plan.md` and GitHub issues and comments, and nothing else: no branch, no commit.
 
@@ -43,11 +43,11 @@ The fewest tasks with which no PR is excessive. How to split is your call, withi
 
 ## 5. Approval
 
-Present the plan with ExitPlanMode: decisions with their reasons, the criteria with their Verified by, the tasks (scope, criteria, Stack and Gates, dependencies, the spec sections they cite) and the risks. End the plan with the line `After approval: continue /plan $0 from step 6 of .claude/skills/plan/SKILL.md`. Nothing is created on GitHub before approval, and there is no PR for the plan.
+Present the plan with ExitPlanMode: decisions with their reasons, the criteria with their Verified by, the tasks (scope, criteria, Stack and Gates, dependencies, the spec sections they cite) and the risks. End the plan with the line `After approval: continue /plan-story $0 from step 6 of .claude/skills/plan-story/SKILL.md`. Nothing is created on GitHub before approval, and there is no PR for the plan.
 
 ## 6. Write plan.md
 
-Fill `.claude/skills/plan/plan-template.md` into `specs/stories/$0-<slug>/plan.md`, with `#?` in place of the issue numbers for now. `.claude/story.sh` reads the checklist lines, the task headings and their **Folder**, **Branch**, **Stack** and **Gates** lines, so keep the template's format exactly.
+Fill `.claude/skills/plan-story/plan-template.md` into `specs/stories/$0-<slug>/plan.md`, with `#?` in place of the issue numbers for now. `.claude/story.sh` reads the checklist lines, the task headings and their **Folder**, **Branch**, **Stack** and **Gates** lines, so keep the template's format exactly.
 
 ## 7. Create the tasks
 

@@ -48,7 +48,7 @@ find_plan() { # <story>
     return 0
   fi
   refs=$(g for-each-ref --format='%(refname:short)' "refs/remotes/origin/feat/$story-*")
-  [[ -n $refs ]] || die "story #$story has no plan.md (working tree, origin/main or an origin/feat/$story-* branch): run /plan $story"
+  [[ -n $refs ]] || die "story #$story has no plan.md (working tree, origin/main or an origin/feat/$story-* branch): run /plan-story $story"
   [[ $refs == *$'\n'* ]] && die "story #$story has no plan.md on main and several branches: $(tr '\n' ' ' <<<"$refs")"
   ref=$refs
   paths=$(g ls-tree -r --name-only "$ref" -- specs/stories 2>/dev/null |
@@ -75,7 +75,7 @@ find_task() { # <story>
     grep -qE '^- \[[xX]\] T[0-9]+ #' <<<"$PLAN_TEXT" || die "$PLAN_PATH has no checklist of tasks"
     return 3
   fi
-  [[ $T_TASK == *'?'* ]] && die "$PLAN_PATH: $T_N has no issue number yet (#?): /plan $story did not finish"
+  [[ $T_TASK == *'?'* ]] && die "$PLAN_PATH: $T_N has no issue number yet (#?): /plan-story $story did not finish"
   section=$(awk -v h="### $T_N · #$T_TASK " 'index($0, h) == 1 {on = 1; next} on && /^##/ {exit} on' <<<"$PLAN_TEXT")
   [[ -n $section ]] || die "$PLAN_PATH has no section '### $T_N · #$T_TASK · …'"
   T_BRANCH=$(grep -oE "feat/$story-$T_TASK-[a-z0-9-]+" <<<"$section" | head -n 1)

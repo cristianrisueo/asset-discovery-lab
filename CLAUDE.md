@@ -12,7 +12,7 @@ A local data-platform lab (Go, Java/Flink, Rust, React; Kafka, Doris, Iceberg) r
 
 Work arrives as GitHub issues. A **story** is a parent issue in product language (label `feature`, `bug` or `chore`). A **task** is a native sub-issue of the story, technical; one task is one `/build` session and one PR.
 
-1. `/plan <story>`: plans the whole story and creates its tasks.
+1. `/plan-story <story>`: plans the whole story and creates its tasks.
 2. For each task, in order: `/build <story>` opens the PR of the story's first unchecked task → `/audit <story>` → on CHANGES REQUESTED, `/build <story>` again (fix round, at most two) and `/audit <story>` again → on APPROVED, `/ship <story>` squash-merges.
 3. The story closes with the `/ship` of its last task.
 
@@ -24,7 +24,7 @@ Work arrives as GitHub issues. A **story** is a parent issue in product language
 
 ## Definition of done (every task)
 
-These hold for every task. `/plan` never repeats them as acceptance criteria, and `/audit` always checks them:
+These hold for every task. `/plan-story` never repeats them as acceptance criteria, and `/audit` always checks them:
 
 - No new container, unless the story asks for one.
 - The memory limits of the long-running services stay within the 11.5 GiB budget of spec §15.4 (one-shot containers do not count).
@@ -61,7 +61,7 @@ Everything in `specs/` is versioned, and each file travels inside the PR of its 
 | File | Written by | Enters git |
 |---|---|---|
 | `specs/system-spec.md` | `/ship` only, on the story's last task: the sections its plan cites (or the closing comment says why not) | In the PR of the story's last task |
-| `specs/stories/<story>-<slug>/plan.md` | `/plan`, on `main`, uncommitted | With the first task's PR |
+| `specs/stories/<story>-<slug>/plan.md` | `/plan-story`, on `main`, uncommitted | With the first task's PR |
 | `…/tasks/<task>-<slug>/build.md` | `/build` | With the task's code |
 | `…/tasks/<task>-<slug>/audit.md` | `/audit`, its only write | Committed and pushed alone to the PR branch |
 
