@@ -122,6 +122,10 @@ td {
   text-align: left;
 }
 
+.history td.changed {
+  background: #fff3bf;
+}
+
 .matrix td {
   text-align: right;
 }

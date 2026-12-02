@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- The asset history table highlights, in each version, the fields (site, OS, owner, hostname, kind) that changed from the previous version, including an owner that becomes unassigned or assigned again. Version and Changed at are never highlighted.
 - `make story STORY=<n>` runs a story's build–audit loop unattended (`.claude/run-story.sh`): a fresh `claude -p` session per step, at most two fix rounds. It stops at APPROVED, HALTED or any error and says why; `/ship` stays manual. Logs go to `.claude/logs/`.
 - `.claude/story.sh` resolves a story number to its current task, branch, PR and state, and detects a stack stopped for more than 24 h.
 
