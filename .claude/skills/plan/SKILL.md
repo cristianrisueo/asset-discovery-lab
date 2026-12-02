@@ -1,6 +1,6 @@
 ---
 name: plan
-description: Plan a GitHub story end to end - interview Cristian, split it into the fewest tasks, write specs/stories/<story>-<slug>/plan.md and create one native sub-issue per task. No branch, no commit.
+description: Plan a GitHub story end to end - interview Cristian, set 2 or 3 observable acceptance criteria, split it into the fewest tasks, write specs/stories/<story>-<slug>/plan.md and create one native sub-issue per task. No branch, no commit.
 argument-hint: <story-issue-number>
 model: opus
 effort: high
@@ -34,18 +34,20 @@ Ask Cristian, in Spanish and with AskUserQuestion, about every open question of 
 The fewest tasks with which no PR is excessive. How to split is your call, within these rules:
 
 - After merging any task, `main` stays green and deployable. Schema or contract changes widen first and use later: contract, then consumers, then producer.
-- Each acceptance criterion of the story belongs to exactly one task, with its **Verified by**: the test that proves it (file and test name, new or existing).
+- The story gets **2 or 3 acceptance criteria** on its observable result: condense the story's list into them, keeping its intent. No custom measurements (timed baselines, percentages, thresholds) unless the story is about performance.
+- Each criterion belongs to exactly one task, with its **Verified by**: a test of a kind that already exists (a unit test, an acceptance case or a CI check), named by file and test, new or existing, that `/audit` can rerun without editing code.
+- The **Definition of done** of `CLAUDE.md` (no new containers, memory budget, CI green, acceptance on `main` untouched, changelog) holds for every task: never repeat it as a criterion.
 - Each task has its own red-to-green tests.
-- `Stack: yes` only for a task that changes the behaviour of the running stack: it runs `make acceptance` and `make reconcile`. Otherwise `Stack: no`.
+- `Stack: yes` only for a task that changes the behaviour of the running stack; docs, CI and code with no effect on the running stack are `Stack: no`. A `Stack: yes` task names its **Gates**: the acceptance gates (A to E) its change can affect. `/build` runs those gates and `/audit` the full suite (see "Gates per task" in `CLAUDE.md`).
 - Slugs are 1 to 3 kebab-case words. Story folder: `specs/stories/$0-<slug>/`. Each task gets folder `tasks/<task>-<slug>/` and branch `feat/$0-<task>-<slug>`, where `<task>` is its sub-issue number (known after step 7).
 
 ## 5. Approval
 
-Present the plan with ExitPlanMode: decisions with their reasons, the tasks (scope, criteria with Verified by, Stack, dependencies) and the risks. End the plan with the line `After approval: continue /plan $0 from step 6 of .claude/skills/plan/SKILL.md`. Nothing is created on GitHub before approval, and there is no PR for the plan.
+Present the plan with ExitPlanMode: decisions with their reasons, the criteria with their Verified by, the tasks (scope, criteria, Stack and Gates, dependencies, the spec sections they cite) and the risks. End the plan with the line `After approval: continue /plan $0 from step 6 of .claude/skills/plan/SKILL.md`. Nothing is created on GitHub before approval, and there is no PR for the plan.
 
 ## 6. Write plan.md
 
-Fill `.claude/skills/plan/plan-template.md` into `specs/stories/$0-<slug>/plan.md`, with `#?` in place of the issue numbers for now.
+Fill `.claude/skills/plan/plan-template.md` into `specs/stories/$0-<slug>/plan.md`, with `#?` in place of the issue numbers for now. `.claude/story.sh` reads the checklist lines, the task headings and their **Folder**, **Branch**, **Stack** and **Gates** lines, so keep the template's format exactly.
 
 ## 7. Create the tasks
 
@@ -79,4 +81,4 @@ For each task, in order:
 
 `plan.md` stays untracked on `main`, with no branch and no commit: the `/build` of the first task carries it into its PR. Report the tasks with their numbers, then end with exactly:
 
-`Next: /clear, then /build <first task number>`
+`Next: /clear, then /build $0`

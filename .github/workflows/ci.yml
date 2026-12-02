@@ -1,11 +1,18 @@
 # CI (spec §16.6): contracts, Go, Java, Rust, web and image builds.
 # The stack grows sprint by sprint, so the Java, Rust, web and image jobs only
 # run once their component exists (see the detect job).
+#
+# It runs on pull requests (and on manual dispatch) only: every change reaches
+# main through a PR, and e2e.yml covers main after the merge.
+#
+# The images job reads and writes the GitHub Actions cache per service
+# (scope=<service>). A PR run can read the entries of main, which e2e.yml
+# writes after each merge, but its own entries only serve re-runs of that PR.
 name: ci
 
 on:
-  push:
   pull_request:
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -70,12 +77,8 @@ jobs:
         run: buf lint
       - name: buf breaking
         run: |
-          if [ "${GITHUB_REF_NAME}" = "main" ] && [ "${GITHUB_EVENT_NAME}" = "push" ]; then
-            against="HEAD~1"
-          else
-            git fetch --no-tags origin main:refs/remotes/origin/main || true
-            against="refs/remotes/origin/main"
-          fi
+          git fetch --no-tags origin main:refs/remotes/origin/main || true
+          against="refs/remotes/origin/main"
           if git rev-parse -q --verify "${against}" >/dev/null && git cat-file -e "${against}:buf.yaml" 2>/dev/null; then
             buf breaking --against ".git#ref=${against}"
           else

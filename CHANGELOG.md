@@ -7,10 +7,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- `make story STORY=<n>` runs a story's build–audit loop unattended (`.claude/run-story.sh`): a fresh `claude -p` session per step, at most two fix rounds. It stops at APPROVED, HALTED or any error and says why; `/ship` stays manual. Logs go to `.claude/logs/`.
+- `.claude/story.sh` resolves a story number to its current task, branch, PR and state, and detects a stack stopped for more than 24 h.
+
 ### Changed
 
+- The harness skills take the story number only: `/build`, `/audit` and `/ship` find the current task and its PR themselves.
+- The harness is proportional to risk. A story has 2 or 3 acceptance criteria on its observable result, and the invariants of every task live in a "Definition of done" in `CLAUDE.md`. `Stack: no` tasks never start the stack. `Stack: yes` tasks run only their affected acceptance gates in `/build`, and the full suite once, in `/audit`. e2e runs on the task branch only when the task changes the workflows.
+- `/ship` writes a clean squash commit (summary, `Closes`, story), cleans up the local branch, and settles every spec section the plan cites.
+- `ci.yml` runs on pull requests (and manual dispatch) only. `e2e.yml` builds on a buildx builder that reuses and writes the image layers in the GitHub Actions cache, with the same scopes as the `images` job of `ci.yml`.
 - `e2e.yml` keeps the processor's Maven repository between runs, so a run whose `processor/pom.xml` has not changed downloads nothing from Maven Central.
 - The processor image resolves its Maven dependencies in a separate step, before copying the sources, and retries it with exponential backoff (`processor/mvn-retry.sh`) on timeouts and lasting rate limits. Maven itself now also backs off on HTTP 500, 502 and 504, besides 429 and 503.
+
+### Fixed
+
+- The harness's `/build` skill is tracked in git: the `build/` rule of `.gitignore` excluded `.claude/skills/build/`.
 
 ## [0.1.2] - 2026-12-01
 

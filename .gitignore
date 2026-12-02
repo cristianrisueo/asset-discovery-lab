@@ -1,6 +1,9 @@
 # Build runner
 logs/
 
+# Logs of the unattended build–audit loop (make story)
+.claude/logs/
+
 # Local configuration (lab credentials live in .env, created from .env.example)
 .env
 
@@ -9,6 +12,8 @@ bin/
 dist/
 target/
 build/
+# …but not the harness's /build skill
+!.claude/skills/build/
 
 # Dependencies
 node_modules/

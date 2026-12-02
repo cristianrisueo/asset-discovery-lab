@@ -8,11 +8,23 @@
 # Changes that only touch documentation, specs or the Claude Code harness do not
 # trigger a run; they cannot change the behaviour of the stack.
 #
+# Builds run on a docker-container buildx builder (setup-buildx-action): the
+# gha cache backend does not work with the default docker driver. Compose builds
+# through that builder (bake) and loads the images into Docker for `make up`.
+#
+# Image layers: `make build` reads and writes the GitHub Actions cache under one
+# scope per compose service (scope=<service>), the same scopes as ci.yml's images
+# job. Only main-branch runs can write entries that pull requests and later runs
+# on main can read, and ci.yml runs on pull requests only, so this workflow is
+# the writer: each run reuses the layers of the previous one, and PRs reuse them
+# too. A generated compose file adds cache_from/cache_to to the `make build` step
+# only (COMPOSE_FILE); local `make build` never uses GitHub.
+#
 # The processor's Maven repository (the BuildKit cache mount /root/.m2) is kept
 # between runs: actions/cache restores it, keyed on processor/pom.xml and .mvn,
-# and buildkit-cache-dance injects it into the builder before `make build`. Its
-# post step extracts the mount again, so actions/cache can save it. A run whose
-# pom.xml has not changed downloads nothing from Maven Central.
+# and buildkit-cache-dance injects it into the same builder before `make build`.
+# Its post step extracts the mount again, so actions/cache can save it. A run
+# whose pom.xml has not changed downloads nothing from Maven Central.
 name: e2e
 
 on:
@@ -54,6 +66,14 @@ jobs:
           docker system prune --all --force
           df -h /
       - uses: actions/checkout@v7.0.1
+      - name: Set up a docker-container buildx builder
+        id: buildx
+        uses: docker/setup-buildx-action@v4.4.1
+        with:
+          driver: docker-container
+          use: true
+      - name: Expose the GitHub Actions runtime to buildx (gha cache)
+        uses: crazy-max/ghaction-github-runtime@v4.0.0
       - uses: actions/setup-go@v7.1.0
         with:
           go-version: ${{ env.GO_VERSION }}
@@ -74,9 +94,23 @@ jobs:
               "maven-cache": "/root/.m2"
             }
           skip-extraction: ${{ steps.maven-cache.outputs.cache-hit }}
+          builder: ${{ steps.buildx.outputs.name }}
       - name: make env
         run: make env
+      - name: Add the gha image cache to every built service
+        run: |
+          services="$(docker compose --profile core --profile lake --profile app config --format json \
+            | jq -r '(.services // {}) | to_entries[] | select(.value.build) | .key')"
+          {
+            echo "services:"
+            for s in ${services}; do
+              printf '  %s:\n    build:\n      cache_from:\n        - type=gha,scope=%s\n      cache_to:\n        - type=gha,mode=max,scope=%s\n' "$s" "$s" "$s"
+            done
+          } > "${RUNNER_TEMP}/compose.cache.yml"
+          cat "${RUNNER_TEMP}/compose.cache.yml"
       - name: make build
+        env:
+          COMPOSE_FILE: docker-compose.yml:${{ runner.temp }}/compose.cache.yml
         run: make build
       - name: make up
         run: make up

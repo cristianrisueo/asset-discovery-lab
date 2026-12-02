@@ -1,5 +1,5 @@
 # asset-discovery-lab — every target of spec §15.9, plus the harness targets
-# (fmt, components, harness-test) that .claude/ relies on.
+# (fmt, components, harness-test, story) that .claude/ relies on.
 # Host prerequisites are only Go, GNU make, git and Docker (spec §15.1): the
 # Go-based tools run through `go run` at pinned versions, and Java, Rust and
 # Node run in builder containers.
@@ -61,10 +61,12 @@ SERVICE ?=
 N ?=
 ID ?=
 SITE ?=
+STORY ?=
+DRY_RUN ?=
 
 .PHONY: help env host-prep generate build up up-core down clean ps logs test lint fmt \
         acceptance acceptance-gate reconcile chaos-on chaos-off burst move rust-toolchain \
-        components harness-test
+        components harness-test story
 
 help: ## List the targets
 	@echo "asset-discovery-lab — make targets"
@@ -164,8 +166,13 @@ endif
 components: ## List the components that COMPONENTS="…" accepts
 	@echo $(ALL_COMPONENTS)
 
-harness-test: ## Run the tests of the Claude Code hooks in .claude/hooks
+harness-test: ## Run the tests of the Claude Code hooks and of .claude/story.sh and run-story.sh
 	bash .claude/hooks/guard_test.sh
+	bash .claude/story_test.sh
+
+story: ## Run the unattended build–audit loop of a story (STORY=n; DRY_RUN=1 only prints the steps)
+	@test -n "$(STORY)" || { echo "usage: make story STORY=3 [DRY_RUN=1]"; exit 2; }
+	.claude/run-story.sh $(if $(DRY_RUN),--dry-run) $(STORY)
 
 # Builds (or reuses from the cache) the Cargo builder image. Not a §15.9 target,
 # so it has no "##" help line.

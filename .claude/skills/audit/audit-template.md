@@ -21,17 +21,19 @@
 <last 30 lines>
 ```
 
-##### `make acceptance`: exit <n> <or: not run, the diff touches only docs, specs or the harness>
+##### `make acceptance`: exit <n> <or: not run, Stack: no>
 
 ```text
 <last 30 lines>
 ```
 
-##### `make reconcile`: exit <n> <or: not run, same reason>
+##### `make reconcile`: exit <n> <or: not run, Stack: no>
 
 ```text
 <last 30 lines>
 ```
+
+##### e2e on the branch: <green: link, head SHA | not required, no workflow changed>
 
 #### Evidence matrix
 
@@ -39,11 +41,21 @@
 |---|---|---|---|
 | C1 <criterion> | `<path>`: `<TestName>` | <Proven / Claimed only / Missing> | <the line of output you reproduced, or what is missing> |
 
+#### Definition of done
+
+| Item | State | Evidence |
+|---|---|---|
+| No new container (unless the story asks) | <Met / Not met> | <`git diff main...HEAD -- docker-compose.yml`> |
+| Memory within the 11.5 GiB budget | <Met / Not met> | <limits unchanged, or the new total> |
+| CI green | <Met / Not met> | <`gh pr checks <pr>`> |
+| Acceptance cases on `main` untouched | <Met / Not met> | <`git diff --name-status main...HEAD -- acceptance/`> |
+| Changelog entry under `## [Unreleased]` | <Met / Not met> | <the entry, or the reason in build.md> |
+
 #### Blocking findings
 
 <None. | A numbered list:>
 
-1. **<what fails>.** Evidence: <output or `path:line`>. Breaks: <criterion C<n> | gate `<command>` | harness rule: <rule>>.
+1. **<what fails>.** Evidence: <output or `path:line`>. Breaks: <criterion C<n> | gate `<command>` | Definition of done: <item> | harness rule: <rule>>.
 
 #### Observations
 

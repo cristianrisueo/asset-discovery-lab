@@ -1861,21 +1861,25 @@ The restart policy MAY bring a killed container back before the test starts it. 
 
 ### 16.6 CI
 
-**`.github/workflows/ci.yml`** runs on every push and pull request:
+**`.github/workflows/ci.yml`** runs on every pull request and on manual dispatch. It does not run on pushes: every change reaches `main` through a pull request, and `e2e.yml` covers `main` after the merge.
 
 | Job | Steps |
 |---|---|
-| contracts | `buf lint`; `buf breaking` against `main` (on `main` itself, against `HEAD~1`; skipped on the first commit); `buf generate` followed by `git diff --exit-code` |
+| contracts | `buf lint`; `buf breaking` against `origin/main` (skipped while `main` has no contracts); `buf generate` followed by `git diff --exit-code` |
 | go | Go 1.26; `go vet`; golangci-lint (pinned); `go test -race ./...` (acceptance excluded by its build tag) |
 | java | Temurin 17; `mvn -B -f processor/pom.xml verify` (unit tests and Spotless check) |
 | rust | Toolchain from `rust-toolchain.toml`; `cargo fmt --check`; `cargo clippy --all-targets -- -D warnings`; `cargo test` |
 | web | Node 24; `npm ci`; lint; type-check; tests; build |
-| images | `docker buildx build` of every image, without pushing, using the GitHub Actions cache |
+| images | `docker buildx build` of every image, without pushing. It reads and writes the GitHub Actions cache under one scope per compose service |
 
-**`.github/workflows/e2e.yml`** runs on pushes to `main` and on manual dispatch:
+**`.github/workflows/e2e.yml`** runs on pushes to `main` (except those that only touch documentation, specs or the Claude Code harness) and on manual dispatch:
 1. Free disk space by removing preinstalled SDKs that are not needed.
-2. Set up Go, then `make build`, `make up` and `make acceptance`.
-3. On failure, save `docker compose logs` as an artifact. Always finish with `make clean`.
+2. Set up a `docker-container` buildx builder, expose the GitHub Actions runtime to it, and set up Go.
+3. Restore the processor's Maven repository with `actions/cache` (keyed on `processor/pom.xml` and `processor/.mvn`), and inject it into the builder's `/root/.m2` cache mount with `buildkit-cache-dance`.
+4. `make build`, with a generated compose file that adds `cache_from` and `cache_to` (GitHub Actions cache, one scope per service, the same scopes as the `images` job) to every built service. Then `make up` and `make acceptance`.
+5. On failure, save `docker compose logs` as an artifact. Always finish with `make clean`.
+
+Image cache: GitHub lets pull requests read the cache entries written on `main`, but entries written by a pull request only serve re-runs of that pull request. `e2e.yml` is therefore the writer: each run on `main` reuses the layers of the previous one, and pull requests reuse them in the `images` job. Local `make build` never uses this cache and needs no GitHub.
 
 The full stack needs about 12 GB of RAM, so it needs a runner with at least 16 GB. At the time of writing, GitHub's standard Linux runner for public repositories has that; check before relying on it. On a smaller runner, run `make up-core` and gates A and B only.
 
