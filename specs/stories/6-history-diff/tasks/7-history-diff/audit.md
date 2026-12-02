@@ -1,6 +1,66 @@
 <!-- harness:audit -->
 ## Audit: APPROVED
 
+### Round 2
+
+- **PR:** #8 · **Task:** #7 · **Branch:** `feat/6-7-history-diff`
+- **Audited commit:** `7ff8f73a9af78a45dc2411b5fc5498aff841239d`
+- **Date:** 2026-12-02
+
+Why there is a round 2: after round 1 (APPROVED on `34b443f`), two commits reached the branch. `536df1b` is the round 1 `audit.md`. `7ff8f73`, "chore: Script permissions updated", was authored by Cristian and changes only `.claude/run-story.sh`. The task's code is unchanged since round 1: `git diff --stat 34b443f 7ff8f73 -- web/ CHANGELOG.md specs/stories/6-history-diff/tasks/7-history-diff/build.md docker-compose.yml acceptance/` is empty.
+
+#### Gates
+
+**Not rerun in this round, by Cristian's decision** (asked during this audit: "No corras ningún test. Ha sido una excepción mía. Pásalo como approved y listo"). The last gate results are round 1's, on `34b443f`, whose task code is identical to the audited commit's.
+
+##### `make lint`: not rerun (round 1: exit 0 on `34b443f`)
+
+##### `make test`: not rerun (round 1: exit 0 on `34b443f`, `src/HistoryTable.test.tsx (4 tests)` passed)
+
+##### `make acceptance`: not run, Stack: no
+
+##### `make reconcile`: not run, Stack: no
+
+##### e2e on the branch: not required, no workflow changed
+
+#### Evidence matrix
+
+| Criterion | Verified by | State | Evidence |
+|---|---|---|---|
+| C1 Changed data fields (Site, OS, Owner, Hostname, Kind) highlighted, unchanged not, Version and Changed at never | `web/src/HistoryTable.test.tsx`: `highlights only the fields that changed from the previous version` | Proven | Carried over from round 1: same test and code (`web/` unchanged since `34b443f`), green reproduced in round 1, red in `build.md`. |
+| C2 The oldest version shown has no highlighted field | `web/src/HistoryTable.test.tsx`: `highlights nothing in the oldest version` | Proven | Carried over from round 1, as above. |
+| C3 A field changing to or from empty (owner unassigned / reassigned) is highlighted | `web/src/HistoryTable.test.tsx`: `highlights an owner that becomes unassigned or assigned` | Proven | Carried over from round 1, as above. |
+
+#### Definition of done
+
+| Item | State | Evidence |
+|---|---|---|
+| No new container (unless the story asks) | Met | `git diff --stat main...HEAD -- docker-compose.yml`: empty |
+| Memory within the 11.5 GiB budget | Met | `docker-compose.yml` unchanged, limits unchanged |
+| CI green | Met | By Cristian's decision, the `ci.yml` run on `34b443f` counts: run 46942127803, 15/15 check runs `success`. The head commit `7ff8f73` (and `536df1b`) has no CI run: `gh pr checks 8` reports "no checks reported". The delta since `34b443f` is `audit.md` and `.claude/run-story.sh`, which no `ci.yml` job covers. |
+| Acceptance cases on `main` untouched | Met | `git diff --stat main...HEAD -- acceptance/`: empty |
+| Changelog entry under `## [Unreleased]` | Met | Unchanged since round 1 (`### Added`, the history table highlight entry). |
+
+Harness rules: no change under `gen/go/`, `processor/src/generated/`, `proto/`, `docs/development/` or `.github/` (`git diff --stat main...HEAD` empty for all). No commit to `main`, no force push.
+
+#### Blocking findings
+
+None.
+
+#### Observations
+
+- **`.claude/run-story.sh` is outside the task's scope** (`7ff8f73`). Cristian's own exception, like `.claude/settings.json` in round 1, so it does not block. What it changes: the unattended loop now runs with `--allowedTools Bash`, so every Bash command runs without a prompt. The deny rules of `.claude/settings.json`, `guard.sh`, the audit guard and `--permission-prompts none` (for "ask" rules) still apply, so it relies on those layers alone. It also adds preflight checks (`docker` on the PATH, `docker info`, `gh auth status`) and rewrites the header comment. `make harness-test` was not run on it, by Cristian's decision. The file now lacks a trailing newline.
+- **No CI on the head commit.** Neither `536df1b` nor `7ff8f73` triggered `ci.yml`. The DoD relies on the green run on `34b443f` (see above).
+- **Gates not rerun in this round**, by Cristian's decision. Everything this round asserts about tests rests on round 1's runs on identical task code.
+- The squash commit will carry two harness changes (`.claude/settings.json`, `.claude/run-story.sh`) under a `feat(web):` title.
+- Spec §14.1 and §14.4 are to be updated by `/ship` on this (the story's last) task.
+
+#### Previous findings
+
+Round 1 had no blocking findings.
+
+---
+
 ### Round 1
 
 - **PR:** #8 · **Task:** #7 · **Branch:** `feat/6-7-history-diff`
