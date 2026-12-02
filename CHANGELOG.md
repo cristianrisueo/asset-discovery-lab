@@ -11,10 +11,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - The asset history table highlights, in each version, the fields (site, OS, owner, hostname, kind) that changed from the previous version, including an owner that becomes unassigned or assigned again. Version and Changed at are never highlighted.
 - `make story STORY=<n>` runs a story's build–audit loop unattended (`.claude/run-story.sh`): a fresh `claude -p` session per step, at most two fix rounds. It stops at APPROVED, HALTED or any error and says why; `/ship` stays manual. Logs go to `.claude/logs/`.
-- `.claude/story.sh` resolves a story number to its current task, branch, PR and state, and detects a stack stopped for more than 24 h.
+- `.claude/story.sh` resolves a story number to its current task, branch, PR and state, and the `ci.yml` run of the PR's current commit (`story.sh ci`). It also detects a stack stopped for more than 24 h.
 
 ### Changed
 
+- `/ship` only accepts the `ci.yml` run of the PR's current commit, before the merge and again after its `docs(specs): ship` commit, through `.claude/story.sh ci`. It waits for a run in progress, waits up to 5 minutes for a run that has not appeared, and stops if none does: the event may have been lost. A green of an earlier commit never counts. `/ship` reruns the failed jobs of a red CI once when the failure looks like infrastructure, and otherwise stops and shows the job, the step and the error lines. A merge with red checks is recorded, with the reason given, in the squash commit (`Merged with red checks: <jobs> - <reason>`) and in the story's closing comment.
 - The harness skills take the story number only: `/build`, `/audit` and `/ship` find the current task and its PR themselves.
 - The harness is proportional to risk. A story has 2 or 3 acceptance criteria on its observable result, and the invariants of every task live in a "Definition of done" in `CLAUDE.md`. `Stack: no` tasks never start the stack. `Stack: yes` tasks run only their affected acceptance gates in `/build`, and the full suite once, in `/audit`. e2e runs on the task branch only when the task changes the workflows.
 - `/ship` writes a clean squash commit (summary, `Closes`, story), cleans up the local branch, and settles every spec section the plan cites.
@@ -24,6 +25,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- The `image *` jobs of `ci.yml` no longer fail when the GitHub Actions cache denies the write (`cache write denied: token has no writable scopes`). This happened with runs that GitHub created after the PR was merged, without its merge ref. The cache export now sets `ignore-error=true`.
 - The harness's `/build` skill is tracked in git: the `build/` rule of `.gitignore` excluded `.claude/skills/build/`.
 
 ## [0.1.2] - 2026-12-01

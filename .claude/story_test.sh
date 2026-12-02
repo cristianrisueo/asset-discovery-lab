@@ -12,7 +12,8 @@ trap 'rm -rf "$tmp"' EXIT
 origin=$tmp/origin.git
 repo=$tmp/repo
 bin=$tmp/bin
-export FAKE_PRS=$tmp/prs FAKE_VERDICTS=$tmp/verdicts
+export FAKE_PRS=$tmp/prs FAKE_VERDICTS=$tmp/verdicts FAKE_HEAD_FILE=$tmp/head FAKE_RUNS=$tmp/runs \
+  FAKE_CALLS=$tmp/run-list-calls
 mkdir -p "$bin"
 : >"$FAKE_PRS"
 
@@ -22,9 +23,32 @@ export GIT_CONFIG_COUNT=4 GIT_CONFIG_KEY_0=core.hooksPath GIT_CONFIG_VALUE_0=/de
 g() { git -C "$repo" "$@"; }
 
 # Fake gh: `gh pr list --head <b> --state open|all` prints "<number> <STATE>"
-# for each "<branch> <number> <STATE>" line of $FAKE_PRS.
+# for each "<branch> <number> <STATE>" line of $FAKE_PRS. `gh pr view` prints
+# the PR's head commit from $FAKE_HEAD_FILE. `gh run list --commit <sha>` prints
+# the first "<sha> <id> <status> <conclusion>" line of $FAKE_RUNS for that sha
+# (newest first), but nothing in its first $FAKE_RUNS_DELAY calls. `gh run watch
+# <id>` completes that run with $FAKE_WATCH_CONCLUSION and, with
+# $FAKE_PUSH_DURING_WATCH, moves the PR's head. `gh run view` prints $FAKE_FAILED_JOBS.
 cat >"$bin/gh" <<'EOF'
 #!/usr/bin/env bash
+case "$1 $2" in
+  "pr view") cat "$FAKE_HEAD_FILE"; exit 0 ;;
+  "run list")
+    sha=""
+    while (($#)); do [[ $1 == --commit ]] && { sha=$2; shift; }; shift; done
+    c=$(($(cat "$FAKE_CALLS" 2>/dev/null || echo 0) + 1)) && echo "$c" >"$FAKE_CALLS"
+    ((c > ${FAKE_RUNS_DELAY:-0})) || exit 0
+    while read -r s id st co; do
+      [[ $s == "$sha" ]] && { echo "$id $st $co https://example.test/runs/$id"; break; }
+    done <"$FAKE_RUNS"
+    exit 0 ;;
+  "run watch")
+    awk -v id="$3" -v c="${FAKE_WATCH_CONCLUSION:-success}" '$2 == id {$3 = "completed"; $4 = c} 1' \
+      "$FAKE_RUNS" >"$FAKE_RUNS.new" && mv "$FAKE_RUNS.new" "$FAKE_RUNS"
+    [[ -n ${FAKE_PUSH_DURING_WATCH:-} ]] && echo "$FAKE_PUSH_DURING_WATCH" >"$FAKE_HEAD_FILE"
+    exit 0 ;;
+  "run view") echo "${FAKE_FAILED_JOBS:-}"; exit 0 ;;
+esac
 head="" state=open
 while (($#)); do case $1 in --head) head=$2; shift ;; --state) state=$2; shift ;; esac; shift; done
 while read -r b n s; do
@@ -156,6 +180,31 @@ echo 'feat/7-11-alpha 21 OPEN' >"$FAKE_PRS"
 expect 'state: open PR, no audit.md; plan read from the branch' 0 'state=audit-missing' 'pr=21' \
   'plan_source=origin/feat/7-11-alpha' -- S state 7
 expect 'pr: exactly one open PR' 0 'pr=21' 'task=11' -- S pr 7
+
+# story.sh ci: only the ci.yml run of the PR's current commit counts.
+ci() { # <head> <"sha id status conclusion"…>: the PR's head and its runs, newest first
+  echo "$1" >"$FAKE_HEAD_FILE"
+  shift
+  printf '%s\n' "$@" >"$FAKE_RUNS"
+  rm -f "$FAKE_CALLS"
+}
+C() { env HARNESS_CI_POLL=1 HARNESS_CI_WAIT=2 "$@" bash "$SS" ci 7; }
+ci bbb 'bbb 102 completed success' 'aaa 101 completed success'
+expect 'ci: green run of the current commit' 0 'ci=success' 'pr=21' 'head=bbb' 'run=102' -- C
+ci bbb 'aaa 101 completed success'
+expect 'ci: a green of an earlier commit does not count' 5 'ci=missing' 'may have been lost' \
+  'gh workflow run ci.yml --ref feat/7-11-alpha' -- C
+ci bbb 'bbb 102 completed success'
+expect 'ci: the run appears during the wait' 0 'ci=success' -- C FAKE_RUNS_DELAY=1
+ci bbb 'bbb 102 in_progress -'
+expect 'ci: in progress, watched until green' 0 'ci=success' 'conclusion=success' -- C
+ci bbb 'bbb 102 queued -'
+expect 'ci: in progress, watched until red' 4 'ci=failure' 'conclusion=failure' 'failed=image web' -- \
+  C FAKE_WATCH_CONCLUSION=failure FAKE_FAILED_JOBS='image web'
+ci bbb 'bbb 102 completed cancelled'
+expect 'ci: finished and cancelled' 4 'ci=failure' 'conclusion=cancelled' -- C
+ci bbb 'bbb 102 in_progress -'
+expect 'ci: a push during the wait' 1 'head moved from bbb to ccc' -- C FAKE_PUSH_DURING_WATCH=ccc
 audit 'CHANGES REQUESTED' 1
 expect 'state: CHANGES REQUESTED, round 1' 0 'state=changes-requested' 'round=1' -- S state 7
 audit 'APPROVED' 2

@@ -8,6 +8,8 @@
 # The images job reads and writes the GitHub Actions cache per service
 # (scope=<service>). A PR run can read the entries of main, which e2e.yml
 # writes after each merge, but its own entries only serve re-runs of that PR.
+# A denied cache write (a run without the PR's merge ref, e.g. created after the
+# merge) must not fail the build: cache-to sets ignore-error=true.
 name: ci
 
 on:
@@ -190,4 +192,4 @@ jobs:
           target: ${{ matrix.image.target }}
           push: false
           cache-from: type=gha,scope=${{ matrix.image.service }}
-          cache-to: type=gha,mode=max,scope=${{ matrix.image.service }}
+          cache-to: type=gha,mode=max,scope=${{ matrix.image.service }},ignore-error=true

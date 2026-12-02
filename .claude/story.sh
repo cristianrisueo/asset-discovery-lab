@@ -7,12 +7,18 @@
 #   story.sh pr <story>     that task's open PR (exactly one), by its branch
 #   story.sh state <story>  done | new | audit-missing | changes-requested |
 #                           approved | halted | other, with the audit round
+#   story.sh ci <story>     the ci.yml run of the open PR's current commit
+#                           (headRefOid), never one of an earlier commit: it
+#                           waits for a run in progress, and up to 5 min
+#                           (HARNESS_CI_WAIT, polling every HARNESS_CI_POLL
+#                           s) for a run that has not appeared yet
 #   story.sh stack-stale    exit 1 when the stack exists, nothing of it runs
 #                           and it stopped more than 24 h ago
 #
 # Output is key=value lines. Exit 0 ok; 1 error (the reason on stderr); 3 the
-# story has no unchecked task (task and pr only). It writes nothing but the
-# remote-tracking refs of `git fetch` (pr and state).
+# story has no unchecked task (task, pr and ci); 4 the ci.yml run finished and
+# is not green; 5 no ci.yml run for the current commit after the wait. It
+# writes nothing but the remote-tracking refs of `git fetch` (pr, state, ci).
 #
 # plan.md is looked up in the working tree, then on origin/main, then on the one
 # origin/feat/<story>-* branch (main while the first task's PR is still open).
@@ -23,7 +29,7 @@ root=${CLAUDE_PROJECT_DIR:-$(git rev-parse --show-toplevel 2>/dev/null || pwd)}
 die() { printf 'story.sh: %s\n' "$*" >&2; exit 1; }
 g() { git -C "$root" "$@"; }
 
-usage() { die "usage: story.sh task|pr|state <story> | stack-stale"; }
+usage() { die "usage: story.sh task|pr|state|ci <story> | stack-stale"; }
 
 # Sets PLAN_PATH (relative to the root), PLAN_TEXT and PLAN_SRC.
 find_plan() { # <story>
@@ -107,7 +113,8 @@ cmd_task() { # <story>
   print_task "$1"
 }
 
-cmd_pr() { # <story>
+# Sets the T_* variables and PR to the current task's one open PR.
+find_pr() { # <story>
   local rc=0 open n
   g fetch -q origin 2>/dev/null || true
   find_task "$1" || rc=$?
@@ -115,8 +122,63 @@ cmd_pr() { # <story>
   open=$(prs_of "$T_BRANCH" open) || exit 1
   n=$(grep -c . <<<"$open")
   ((n == 1)) || die "story #$1, $T_N #$T_TASK: $n open PRs with head $T_BRANCH (need exactly one)"
+  PR=${open%% *}
+}
+
+cmd_pr() { # <story>
+  find_pr "$1"
   print_task "$1"
-  printf 'pr=%s\n' "${open%% *}"
+  printf 'pr=%s\n' "$PR"
+}
+
+pr_head() { # <pr>
+  gh pr view "$1" --json headRefOid --jq .headRefOid || die "gh pr view $1 failed"
+}
+
+# Prints "<id> <status> <conclusion|-> <url>" of the newest ci.yml run of <sha>,
+# or nothing when there is none.
+ci_run_of() { # <sha>
+  gh run list --workflow ci.yml --commit "$1" --json databaseId,status,conclusion,url \
+    --jq '.[0] // empty | "\(.databaseId) \(.status) \(if (.conclusion // "") == "" then "-" else .conclusion end) \(.url)"' ||
+    die "gh run list --workflow ci.yml --commit $1 failed"
+}
+
+cmd_ci() { # <story>
+  local story=$1 head now run id status concl url failed="" waited=0 watches=0
+  local poll=${HARNESS_CI_POLL:-30} wait=${HARNESS_CI_WAIT:-300}
+  find_pr "$story"
+  head=$(pr_head "$PR") || exit 1
+  [[ -n $head ]] || die "PR #$PR has no head commit"
+  run=$(ci_run_of "$head") || exit 1
+  while [[ -z $run ]] && ((waited < wait)); do
+    sleep "$poll"
+    waited=$((waited + poll))
+    run=$(ci_run_of "$head") || exit 1
+  done
+  read -r id status concl url <<<"$run"
+  while [[ -n $run && $status != completed ]]; do
+    ((watches++ < 3)) || die "ci.yml run $id of ${head:0:7} is still $status after gh run watch"
+    gh run watch "$id" >/dev/null 2>&1 || true
+    run=$(ci_run_of "$head") || exit 1
+    read -r id status concl url <<<"$run"
+  done
+  # A push during the wait makes this run another commit's: never report it.
+  now=$(pr_head "$PR") || exit 1
+  [[ $now == "$head" ]] || die "PR #$PR: head moved from ${head:0:7} to ${now:0:7} during the wait; run it again"
+  print_task "$story"
+  printf 'pr=%s\nhead=%s\n' "$PR" "$head"
+  if [[ -z $run ]]; then
+    printf 'ci=missing\n'
+    printf 'No ci.yml run for %s after %s s: the pull_request event may have been lost. Cristian decides how to start it: an empty push to %s, or `gh workflow run ci.yml --ref %s`.\n' \
+      "${head:0:7}" "$waited" "$T_BRANCH" "$T_BRANCH"
+    exit 5
+  fi
+  if [[ $concl != success ]]; then
+    failed=$(gh run view "$id" --json jobs \
+      --jq '[.jobs[] | select(.conclusion != "success" and .conclusion != "skipped") | .name] | join(", ")' 2>/dev/null || true)
+  fi
+  printf 'run=%s\nstatus=%s\nconclusion=%s\nurl=%s\nfailed=%s\n' "$id" "$status" "$concl" "$url" "$failed"
+  if [[ $concl == success ]]; then printf 'ci=success\n'; else printf 'ci=failure\n'; exit 4; fi
 }
 
 cmd_state() { # <story>
@@ -187,7 +249,7 @@ cmd_stack_stale() {
 }
 
 case ${1:-} in
-  task | pr | state)
+  task | pr | state | ci)
     [[ ${2:-} =~ ^[0-9]+$ ]] || usage
     "cmd_$1" "$2"
     ;;

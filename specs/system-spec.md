@@ -1870,7 +1870,7 @@ The restart policy MAY bring a killed container back before the test starts it. 
 | java | Temurin 17; `mvn -B -f processor/pom.xml verify` (unit tests and Spotless check) |
 | rust | Toolchain from `rust-toolchain.toml`; `cargo fmt --check`; `cargo clippy --all-targets -- -D warnings`; `cargo test` |
 | web | Node 24; `npm ci`; lint; type-check; tests; build |
-| images | `docker buildx build` of every image, without pushing. It reads and writes the GitHub Actions cache under one scope per compose service |
+| images | `docker buildx build` of every image, without pushing. It reads and writes the GitHub Actions cache under one scope per compose service. A denied or failed cache write (`ignore-error=true`) does not fail the build |
 
 **`.github/workflows/e2e.yml`** runs on pushes to `main` (except those that only touch documentation, specs or the Claude Code harness) and on manual dispatch:
 1. Free disk space by removing preinstalled SDKs that are not needed.
