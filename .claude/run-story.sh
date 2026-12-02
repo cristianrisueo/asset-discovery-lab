@@ -14,11 +14,20 @@
 # /build the task must have an open PR whose branch head moved; after /audit,
 # audit.md must hold one more round.
 #
-# Permissions: --permission-mode acceptEdits (file edits inside the project),
-# --permission-prompts none (whatever would prompt is denied: Bash outside the
-# allow list of .claude/settings.json, and every "ask" rule). The deny rules,
-# guard.sh and the audit guard stay active. `auto` in the prompt tells the
-# skills there is nobody to approve a plan: /build does not wait for Cristian.
+# Permissions: nobody is there to approve, so the session gets Bash and file
+# edits up front (--allowedTools Bash, --permission-mode acceptEdits). Safety
+# comes from the layers that do not depend on a prompt, and all stay active:
+#   - the deny rules of .claude/settings.json (force push, push to main,
+#     make clean, volume removal…);
+#   - guard.sh (G1–G7) and, during /audit, the audit guard (only audit.md);
+#   - --permission-prompts none: whatever would still prompt (every "ask" rule,
+#     such as gh pr merge or edits to .claude/) is denied, so the loop can never
+#     merge or change the harness.
+# `auto` in the prompt tells the skills there is nobody to approve a plan:
+# /build does not wait for Cristian.
+#
+# Preflight: Docker must be running (make test and lint use builder
+# containers), and gh must be logged in.
 #
 # Logs: one folder per run, .claude/logs/<story>-<time>-<id>/, with per step
 # <n>-<build|audit>.jsonl (stream-json), .log (the session's final message) and
@@ -31,7 +40,7 @@ story_sh=$here/story.sh
 logs=$here/logs
 claude_bin=${CLAUDE_BIN:-claude}
 max_audits=3
-claude_flags=(--permission-mode acceptEdits --permission-prompts none --output-format stream-json --verbose)
+claude_flags=(--allowedTools Bash --permission-mode acceptEdits --permission-prompts none --output-format stream-json --verbose)
 
 dry=0
 story=""
@@ -122,6 +131,9 @@ read_state
 
 command -v "$claude_bin" >/dev/null 2>&1 || stop "$claude_bin is not on the PATH"
 command -v jq >/dev/null 2>&1 || stop "jq is not installed"
+command -v docker >/dev/null 2>&1 || stop "docker is not on the PATH"
+docker info >/dev/null 2>&1 || stop "Docker is not running: start Docker Desktop and run make story STORY=$story again"
+gh auth status >/dev/null 2>&1 || stop "gh is not logged in: run gh auth login"
 mkdir -p "$logs"
 run_logs=$(mktemp -d "$logs/$story-$(date +%Y%m%d-%H%M%S)-XXXX") || stop "cannot create a log folder in $logs"
 seq=0
